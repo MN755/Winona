@@ -1,0 +1,27 @@
+# Private operational state. Never force-add.
+.winona-private/
+runtime/
+runs/
+artifacts/
+checkpoints/
+data/
+datasets/
+.env
+.env.*
+*.pem
+*.key
+*.pt
+*.pth
+*.ckpt
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite3-wal
+*.sqlite-shm
+*.sqlite3-shm
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+.DS_Store

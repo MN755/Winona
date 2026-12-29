@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "hypothesis_id": null,
+  "campaign_id": null,
+  "parent_candidate": null,
+  "research_question": null,
+  "closest_prior_work": [],
+  "mechanistic_rationale": null,
+  "falsifiable_prediction": null,
+  "intervention": null,
+  "controlled_variables": [],
+  "baseline_ids": [],
+  "protocol_sha256": null,
+  "data_revision": null,
+  "seeds": [],
+  "fairness_track": null,
+  "primary_metric": null,
+  "failure_criteria": [],
+  "resource_budget": null,
+  "status": "draft"
+}

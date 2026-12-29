@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "policy_id": "winona-bootstrap-p0",
+  "phase": "feasibility_only",
+  "max_active_researchers": 1,
+  "max_active_numeric_jobs": 1,
+  "subagents": false,
+  "nested_codex": false,
+  "paid_spend_allowed_usd": 0,
+  "speed": "standard",
+  "recommended_effort": "medium",
+  "accounting": {
+    "mode": "manual_finite_grant",
+    "weekly_lab_cap_pp": null,
+    "global_reserve_pp": null,
+    "pilot_cap_pp": null,
+    "fail_closed_on_unknown": true,
+    "suggested_weekly_cap_pp_not_approved": 10
+  },
+  "execution": {
+    "max_threads": 3,
+    "max_rss_mib": 10240,
+    "min_free_mib": 5120,
+    "termination_grace_seconds": 10,
+    "auto_retry": false,
+    "auto_resume": false
+  },
+  "recurrence": false,
+  "remote_publication": false,
+  "candidate_training": false,
+  "durable_checkpoint_store": null,
+  "stages": {
+    "F0-smoke": {"backend": "stdlib", "numeric_seconds": 10, "threads": 1, "wall_ceiling_seconds": 60, "requires": []},
+    "F0-control": {"backend": "torch", "numeric_seconds": 60, "threads": 2, "wall_ceiling_seconds": 240, "requires": ["F0-smoke"]},
+    "F1": {"backend": "torch", "numeric_seconds": 1800, "threads": 2, "wall_ceiling_seconds": 2100, "requires": ["F0-control"]}
+  },
+  "later_stages_not_implemented": ["F2", "F3", "F4", "F5", "F6"]
+}
