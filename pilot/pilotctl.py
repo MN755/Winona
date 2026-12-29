@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / ".winona-private"
 POLICY = ROOT / "config/policy.json"
 UTC = dt.timezone.utc
-MAX_USAGE_AGE_SECONDS = 900
+MAX_USAGE_AGE_SECONDS = 900  # fresh measurement classification, not a mandatory recheck cadence
+MANUAL_SNAPSHOT_MAX_AGE_SECONDS = 4 * 60 * 60
+MANUAL_SNAPSHOT_HEADROOM_PP = 10.0
 STOP = False
 
 
@@ -122,8 +124,16 @@ def validate(grant, policy, digest, current=None):
     require(wall >= numeric + grace, "Wall cap too small for execution and cleanup")
     require(issued <= t < expiry and t + dt.timedelta(seconds=wall) <= expiry,
             "Grant expired, future-dated or insufficient time remaining")
-    require(0 <= (t-observed).total_seconds() <= MAX_USAGE_AGE_SECONDS,
-            "Quota reading stale or future-dated")
+    age = (t-observed).total_seconds()
+    max_age = policy["accounting"].get("manual_snapshot_max_age_seconds", MAX_USAGE_AGE_SECONDS)
+    require(type(max_age) is int and MAX_USAGE_AGE_SECONDS <= max_age <= MANUAL_SNAPSHOT_MAX_AGE_SECONDS,
+            "Invalid manual snapshot policy")
+    require(0 <= age and age + wall <= max_age,
+            "Manual pilot snapshot expired or future-dated")
+    # A reused first-party snapshot is an estimate, not live account telemetry.
+    # Its allowance is conservatively reduced by all prior pilot use and a fixed
+    # uncertainty margin. Never change the original observation timestamp.
+    reused = age > MAX_USAGE_AGE_SECONDS
     require(t + dt.timedelta(seconds=wall) < reset, "Stage crosses quota reset; reconcile first")
     pilot = number(grant, "pilot_cap_pp", 0.000001, 100)
     allowance = number(grant, "max_stage_quota_pp", 0.000001, 100)
@@ -131,7 +141,15 @@ def validate(grant, policy, digest, current=None):
     remaining = number(grant, "global_remaining_pp", 0, 100)
     reserve = number(grant, "global_reserve_pp", 0, 100)
     require(spent + allowance <= pilot + 1e-9, "Pilot cap exceeded")
-    require(remaining - allowance >= reserve - 1e-9, "Global reserve would be breached")
+    if reused:
+        headroom = policy["accounting"].get("manual_snapshot_headroom_pp", MANUAL_SNAPSHOT_HEADROOM_PP)
+        require(type(headroom) in (int, float) and math.isfinite(headroom)
+                and MANUAL_SNAPSHOT_HEADROOM_PP <= headroom <= 100,
+                "Manual uncertainty margin missing/invalid")
+        require(remaining - spent - allowance - headroom >= reserve - 1e-9,
+                "Reused snapshot lacks conservative reserve headroom")
+    else:
+        require(remaining - allowance >= reserve - 1e-9, "Global reserve would be breached")
     for key in ("weekly_lab_cap_pp", "pilot_cap_pp"):
         cap = policy["accounting"].get(key)
         if cap is not None:
@@ -262,7 +280,9 @@ def execute(grant_path):
             check_prior_receipts(grant, receipts)
             base = {"schema_version": 1, "grant_id": gid, "stage": grant["stage"],
                     "policy_sha256": digest, "started_utc": stamp(), "state": "consumed",
-                    "reservation_upper_pp": grant["max_stage_quota_pp"]}
+                    "reservation_upper_pp": grant["max_stage_quota_pp"],
+                    "usage_snapshot_age_seconds": round((now()-timestamp(grant, "usage_observed_utc")).total_seconds(), 3),
+                    "usage_snapshot_mode": "manual_estimate_not_live_telemetry"}
             # Consume before launch; never auto-release an ambiguous reservation.
             with receipt.open("x", encoding="utf-8") as f:
                 json.dump(base, f, indent=2)
@@ -318,6 +338,8 @@ def main():
             print(json.dumps({"phase": policy["phase"], "policy_sha256": digest,
                               "available_stages": list(policy["stages"]),
                               "recurrence": False, "grant_required": True, "quota_api": False,
+                              "manual_snapshot_max_age_seconds": policy["accounting"].get("manual_snapshot_max_age_seconds"),
+                              "manual_snapshot_headroom_pp": policy["accounting"].get("manual_snapshot_headroom_pp"),
                               "ownership": "local_only_owner_nonoverlap_required"}, indent=2))
             return 0
         if a.action == "validate":

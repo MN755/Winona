@@ -72,9 +72,30 @@ class Grants(unittest.TestCase):
     def test_rejects_nan(self):
         with self.assertRaises(p.Rejected): self.check(max_stage_quota_pp=float("nan"))
 
-    def test_rejects_stale_usage(self):
+    def test_24_minute_snapshot_valid(self):
+        self.assertEqual(self.check(usage_observed_utc=(self.t-dt.timedelta(minutes=24)).isoformat())["backend"], "stdlib")
+
+    def test_rejects_expired_manual_snapshot(self):
         with self.assertRaises(p.Rejected):
-            self.check(usage_observed_utc=(self.t-dt.timedelta(minutes=16)).isoformat())
+            self.check(usage_observed_utc=(self.t-dt.timedelta(hours=4)).isoformat())
+
+    def test_rejects_future_snapshot(self):
+        with self.assertRaises(p.Rejected):
+            self.check(usage_observed_utc=(self.t+dt.timedelta(seconds=1)).isoformat())
+
+    def test_reused_snapshot_requires_margin(self):
+        with self.assertRaises(p.Rejected):
+            self.check(usage_observed_utc=(self.t-dt.timedelta(minutes=24)).isoformat(), global_remaining_pp=39)
+
+    def test_reused_snapshot_charges_prior_work(self):
+        with self.assertRaises(p.Rejected):
+            self.check(usage_observed_utc=(self.t-dt.timedelta(minutes=24)).isoformat(),
+                       global_remaining_pp=41, pilot_spent_upper_pp=1.1)
+
+    def test_reused_snapshot_cannot_cross_reset(self):
+        with self.assertRaises(p.Rejected):
+            self.check(usage_observed_utc=(self.t-dt.timedelta(minutes=24)).isoformat(),
+                       usage_reset_utc=(self.t+dt.timedelta(seconds=45)).isoformat())
 
     def test_rejects_expired(self):
         with self.assertRaises(p.Rejected): self.check(expires_utc=self.t.isoformat())

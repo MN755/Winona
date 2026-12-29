@@ -5,14 +5,14 @@
 1. Connect Winona to Codex Cloud using the supported GitHub environment flow. Select **MN755/Winona**, branch `main`. Use a dedicated hosted environment; no laptop or other project needed.
 2. Select a standard-speed moderately capable model at medium reasoning effort where available. Record actual identity rather than assuming model availability.
 3. Start exactly one manual task. No schedule, multi-agent workflow, fast mode or additional paid credits. Verify no unfinished Winona task.
-4. Before initiating a workload stage, confirm an explicit finite quota allocation, current usage/reset window, remaining reserve, single-task authority and deadline. Use the first-party Usage display or supported telemetry. Do not add account screenshots or quota records to GitHub.
+4. Before initiating a workload stage, confirm an explicit finite quota allocation, a qualifying usage snapshot/reset window, remaining reserve, single-task authority and deadline. Use the first-party Usage display or supported telemetry. Do not add account screenshots or quota records to GitHub.
 5. F0 smoke uses only Python. For the Torch stages, approve an exact CPU PyTorch build for the actual Python/host, install via the supported environment setup, and record version and installation overhead. No other dependency installation required for F0-smoke. If unavailable, stop at the smoke result, do not substitute it for ML evidence.
 
 ## Paste into the agent's first task (initialization, not training authorization)
 
 > You are Winona's only researcher. Read AGENTS.md, START_HERE.md, STATUS.md, config/policy.json and docs/PILOT_RUNBOOK.md. Verify the bootstrap and run the read-only hardware probe and tiny stdlib unit test suite. Confirm model/effort and supported task lifecycle/timeout if exposed. Do not spawn agents or other tasks, install unapproved packages, publish changes, run a hosted training stage, or use paid credits. Ask me for the F0-smoke grant parameters and before/after usage readings, if not supplied. Return one concise readiness report. Wait for authorization before starting the first pilot workload.
 
-Once owner grants F0-smoke, use the runbook to create a private one-use grant and launch exactly that stage. If the owner has already provided unambiguous parameters in the task, no redundant question is needed. A launch authorization is not approval to increase duration or to publish operational data.
+Once owner grants F0-smoke, use the runbook to create a private one-use grant and launch exactly that stage. If the owner has already provided unambiguous parameters in the task, no redundant question is needed. Reuse an unconsumed owner authorization and prior model/effort/speed/nonoverlap confirmations for unchanged scope. The manual pilot snapshot can be up to four hours old with a conservative deduction and no reset crossing. Request a new observation only when actually necessary. Never refresh a timestamp without a new observation. A launch authorization is not approval to increase duration or to publish operational data.
 
 ## Reading order after successful authorized feasibility
 

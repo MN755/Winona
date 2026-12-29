@@ -1,11 +1,11 @@
 # Winona status — initialization
 
-**Current stage: P0 / initial feasibility.** No hosted task or recurrence verified.
+**Current stage: P0 / initial feasibility.** No hosted workload or recurrence verified. Manual finite pilot snapshot tolerance revised; no automatic recurrence enabled.
 
 | Gate | State |
 |---|---|
 | Public bootstrap and design | Prepared |
-| Stdlib local tests | PASS in setup workspace; 26 synthetic tests; repeat in target host |
+| Stdlib local tests | PASS in setup workspace; 31 synthetic tests; repeat in target host |
 | F0 host probe + smoke | NOT TESTED in target Codex Cloud |
 | F0 Torch control | NOT TESTED |
 | F1 30-minute Torch comparison | NOT TESTED |
