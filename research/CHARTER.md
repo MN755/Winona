@@ -17,3 +17,7 @@ See docs/RESEARCH_OUTLINE.md §17 (source register) for ASI-Arch, Autoresearch, 
 
 ## Success
 A reproducible independently evaluated finding, not lines of code, generated candidates, runtime, token counts or apparent novelty. Repeated null findings are evidence; do not cherry-pick improvements or make a weaker baseline to win.
+
+## Non-negotiable quality floor
+
+[QUALITY_STANDARD.md](QUALITY_STANDARD.md) governs every future research campaign. Computational efficiency is the research question, not permission to lower the research standard. Preregister, protect validation, compare tuned baselines, retain all observations, reproduce, and report the actual scope. The deterministic internal quality gate is a required integration before real candidate promotion; runtime pilots remain feasibility evidence only.

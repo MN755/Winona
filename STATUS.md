@@ -11,9 +11,10 @@
 | Finite autonomous campaign controller | Implemented; one private owner-approved envelope, delegated local receipt checks |
 | Quota response normalizer | Implemented; no live authorized cloud connection verified |
 | Fresh-task recovery, F3/F4/F6 recurrence | Not implemented |
+| Research quality standard and comparison gate | Implemented manifest-level classifier; protected evaluator integration pending |
 | Full scientific control plane | Design only |
 | Durable private checkpoint storage | Not configured |
 | Explicit finite-unmetered remaining pilot | Implemented; owner risk acceptance needed, reserve not verifiable |
-| Local QA | 58 tests pass including a real stdlib interruption/resume fixture |
+| Local QA | 72 tests pass including a real stdlib interruption/resume fixture |
 
 No recurring task, increased budget or paid service has been activated by repository maintenance. Consult private evidence for the current task's actual stage status. A locally passed test is not proof of hosted operation.

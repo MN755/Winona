@@ -13,7 +13,7 @@ Winona investigates how alternative causal language-model architectures compare 
 - Agent: read [AGENTS.md](AGENTS.md), then [START_HERE.md](START_HERE.md).
 - Owner: [Pilot runbook](docs/PILOT_RUNBOOK.md), [autonomous operating handoff](docs/AUTONOMOUS_OPERATION.md), [policy](config/policy.json), [status](STATUS.md).
 - Design: [research outline and literature](docs/RESEARCH_OUTLINE.md), [control plane](docs/CONTROL_PLANE.md).
-- Science: [research charter](research/CHARTER.md), [hypothesis template](templates/hypothesis.json).
+- Science: [research charter](research/CHARTER.md), [scientific quality standard](research/QUALITY_STANDARD.md), [hypothesis template](templates/hypothesis.json).
 
 Local verification needs Python 3.10+ on Linux (hosted target), and no extra dependency for stdlib tests:
 
