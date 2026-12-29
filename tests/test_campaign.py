@@ -60,6 +60,58 @@ class CampaignTests(unittest.TestCase):
     def test_rejects_reset_crossing(self):
         with self.assertRaises(p.Rejected): self.check(usage_reset_utc=(self.t+dt.timedelta(hours=1)).isoformat())
 
+    def unmetered(self,**overrides):
+        return {**self.env,"accounting_mode":"finite_unmetered",
+                "accept_unverified_global_reserve":True,
+                "telemetry_status":"UNAVAILABLE","telemetry_evidence_ref":"synthetic unavailable fixture",
+                "global_remaining_pp":None,"usage_observed_utc":None,**overrides}
+
+    def test_unmetered_without_snapshot(self):
+        self.assertEqual(c.check_envelope(self.unmetered(),self.policy,self.digest,self.t),(3,7740))
+
+    def test_unmetered_requires_explicit_risk_acceptance(self):
+        with self.assertRaises(p.Rejected):
+            c.check_envelope(self.unmetered(accept_unverified_global_reserve=False),self.policy,self.digest,self.t)
+
+    def test_unmetered_requires_absence_evidence(self):
+        with self.assertRaises(p.Rejected):
+            c.check_envelope(self.unmetered(telemetry_status="UNKNOWN"),self.policy,self.digest,self.t)
+
+    def test_unmetered_does_not_accept_a_fake_current_reading(self):
+        with self.assertRaises(p.Rejected):
+            c.check_envelope(self.unmetered(global_remaining_pp=99),self.policy,self.digest,self.t)
+
+    def test_unmetered_rejects_extended_deadline(self):
+        with self.assertRaises(p.Rejected):
+            c.check_envelope(self.unmetered(expires_utc=(self.t+dt.timedelta(hours=4)).isoformat()),self.policy,self.digest,self.t)
+
+    def test_unmetered_rejects_reset_crossing(self):
+        with self.assertRaises(p.Rejected):
+            c.check_envelope(self.unmetered(usage_reset_utc=(self.t+dt.timedelta(hours=1)).isoformat()),self.policy,self.digest,self.t)
+
+    def test_unmetered_rejects_budget_increase(self):
+        with self.assertRaises(p.Rejected):
+            c.check_envelope(self.unmetered(pilot_cap_pp=9),self.policy,self.digest,self.t)
+
+    def test_unmetered_rejects_unapproved_stage(self):
+        with self.assertRaises(p.Rejected):
+            c.check_envelope(self.unmetered(stages=[{"stage":"F1","quota_reservation_pp":1,"max_wall_seconds":2100}]),self.policy,self.digest,self.t)
+
+    def test_unmetered_rejects_excess_per_stage(self):
+        with self.assertRaises(p.Rejected):
+            c.check_envelope(self.unmetered(stages=[{"stage":"F5-local","quota_reservation_pp":2,"max_wall_seconds":240}]),self.policy,self.digest,self.t)
+
+    def test_unmetered_grant_preserves_unknown_and_links_campaign(self):
+        env=self.unmetered()
+        g=c.derive(env,env["stages"][0],1,self.policy,self.digest,{},
+                   {"F1":{"decision":"PASS","evidence_ref":"synthetic receipt"}},5,self.t)
+        self.assertEqual(g["accounting_mode"],"finite_unmetered")
+        self.assertIsNone(g["global_remaining_pp"])
+        self.assertIsNone(g["usage_observed_utc"])
+        self.assertEqual(g["campaign_id"],env["campaign_id"])
+        del g["campaign_envelope_sha256"]
+        with self.assertRaises(p.Rejected): p.validate(g,self.policy,self.digest,self.t)
+
     def test_derived_requires_pass(self):
         with self.assertRaises(p.Rejected):
             c.derive(self.env,self.env["stages"][0],1,self.policy,self.digest,{}, {},5,self.t)
@@ -69,6 +121,12 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(grant["pilot_spent_upper_pp"],5)
 
     def test_entire_sequence_consumed_once(self):
+        self.assert_sequence(self.env,"ESTIMATED_FROM_SNAPSHOT")
+
+    def test_unmetered_sequence_consumed_once(self):
+        self.assert_sequence(self.unmetered(),"NOT_VERIFIABLE")
+
+    def assert_sequence(self,env,reserve_verification):
         # Exercise real controller and journals with a fake numerical executor.
         # All private directories and values are temporary synthetic fixtures.
         with tempfile.TemporaryDirectory() as d:
@@ -76,7 +134,7 @@ class CampaignTests(unittest.TestCase):
             for name in ("campaigns","receipts","runs"):
                 (private/name).mkdir(parents=True)
             path=private/"campaigns"/"approved.json"
-            path.write_text(json.dumps(self.env))
+            path.write_text(json.dumps(env))
             started=[]
             def proof(gid,sid,pp):
                 stage=self.policy["stages"][sid]
@@ -109,6 +167,7 @@ class CampaignTests(unittest.TestCase):
                 state=json.loads((private/"campaign-journals"/"fixture.json").read_text())
                 self.assertEqual(state["cumulative_reserved_pp"],8)
                 self.assertEqual(state["outcome"],"PASS")
+                self.assertEqual(state["reserve_verification"],reserve_verification)
                 with self.assertRaises(p.Rejected): c.run(path)
                 self.assertEqual(started,["F5-local","F2"])
 

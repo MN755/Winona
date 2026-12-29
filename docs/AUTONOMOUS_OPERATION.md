@@ -9,9 +9,9 @@ The single researcher runs an authorized scientific goal across turns. Determini
 
 Use the existing task containing the actual F0/F1 private receipts. Fast-forward tracked files only; preserve .winona-private. Read AGENTS.md and config/policy.json. Run the test suite. Do not duplicate completed stages.
 
-1. Obtain any genuinely available documented quota telemetry in the running client. If unavailable, use the existing qualifying manual snapshot with its original timestamps, conservative headroom and cumulative reservations. The existing 5-point pilot reservation is not released automatically. Do not assume an authorization to increase that cap.
+1. Obtain genuinely available documented quota telemetry if exposed. If unavailable, use a qualifying manual snapshot, or the explicit finite-unmetered authorization below. Prior reservations are not released automatically. Never assume authority to increase the cap.
 2. If the owner explicitly approves additional finite stages and quota reservations in one message, fill templates/campaign.json once in .winona-private/campaigns/. A goal can delegate objective validation of previous local receipts and prerequisites for this specific envelope. A campaign grant is not permission to adjust its own scope.
-3. Campaign deadline must include the sum of all stage wall ceilings and fit in the snapshot validity and weekly reset window. If no qualifying telemetry exists and the full approved sequence will not fit, select an explicitly authorized prefix if permitted by owner, or stop before launch. Do not extend the snapshot age, change its timestamp, overrun the reset, or acquire a fresh grant under a fabricated reading.
+3. Campaign deadline must include the sum of stage wall ceilings. Snapshot mode must fit the true observation validity and reset window. Finite-unmetered mode uses the separate three-hour deadline and the last known weekly reset boundary. Without either authority, stop before launch. Never redate a reading or fabricate quota data.
 4. Run:
    ```sh
    python -m unittest discover -s tests -v
@@ -24,6 +24,22 @@ Use the existing task containing the actual F0/F1 private receipts. Fast-forward
 8. Save all actual summaries, checkpoint hashes, timestamps, private quota evidence or unavailable markers and gate decisions. Report one concise summary at campaign end, not per heartbeat.
 
 Current finite controller intentionally does not start arbitrary candidate training. Protected training/evaluation foundation, scientific campaign admission, durable storage, and safe recurrence remain the implementation work after pilot.
+
+## Finite-unmetered fallback (implemented for the remaining pilot only)
+
+The actual account percentage is unobservable when the supported client has no quota reader. The owner may explicitly authorize a one-time bounded workload despite inability to verify the global reserve (no daily screenshot). This is not a bypass of provider restrictions or a promise that actual usage stays within a percentage. The original reserve remains a preference and is reported NOT_VERIFIABLE. By default all grants still require a qualifying snapshot.
+
+After explicit owner acceptance in the same task, set in the **private** campaign:
+- accounting_mode: finite_unmetered
+- accept_unverified_global_reserve: true
+- telemetry_status: UNAVAILABLE; telemetry_evidence_ref: actual private capability evidence
+- global_remaining_pp: null; usage_observed_utc: null. Keep the old screenshot and timestamp separately as historical evidence, never as a live reading.
+- usage_reset_utc: last known reset boundary; no execution crossing it.
+- preserve prior reservations. The fixed fallback permits only F5-local (up to 1 reservation point, 60 numeric seconds / 240 wall seconds) and F2 (up to 2 points, 7200 numeric seconds / 7500 wall seconds), up to 3 additional points, at most 8 cumulative bookkeeping points, one single task, a maximum three-hour envelope, no replay and no recurrence.
+- Use actual provider goal/token budget controls if supported and separately authorized. Never treat a prompt, estimated reservation, numeric runtime cap, or absence of a meter as a provider model-token cap.
+- Continue the existing goal; no replacement goal or task merely to refresh accounting.
+
+Use campaignctl, not a standalone unmetered stage grant. Unmetered child grants must match the active campaign journal and authorized stage. No new quota screenshot required for this specific accepted envelope. Failed or unknown work stops, prior reservations stay charged, actual account quota remains unmeasured, and no additional pilot or scientific workload is admitted under this fallback.
 
 ## One persistent Codex goal (supported where available)
 
@@ -46,7 +62,7 @@ pilot/quota_snapshot.py accepts a genuine already-authorized rateLimits/read res
 ## Path to unattended long-term operation
 
 - **Preferred:** a supported same-task goal, durable task lifecycle, real account usage telemetry and a finite goal/campaign budget. Read quota automatically at admission, maintain reservations, pause at reserve or provider warning, and checkpoint. Owner approves research scope and a recurring budget policy once; no per-experiment approval or daily screenshots.
-- **Fallback if telemetry is not exposed:** an explicitly accepted finite campaign with a verified model/goal budget (if available), fixed number of model sessions and numerical jobs, deadline and conservative reservations. Fixed caps reduce risk; without fresh account telemetry they cannot enforce an actual percentage of shared account allowance. An alternate production policy that does not rely on a fresh snapshot must be explicitly approved after measurement, including acceptance of the inability to guarantee the reserve; it is not implemented in the P0 launcher. Do not mistake the four-hour manual pilot snapshot tolerance for a viable daily operating model.
+- **Fallback if telemetry is not exposed:** an explicitly accepted finite campaign with a verified model/goal budget (if available), fixed number of model sessions and numerical jobs, deadline and conservative reservations. Fixed caps reduce risk; without fresh account telemetry they cannot enforce an actual percentage of shared account allowance. A production policy without live telemetry still needs an explicit standing risk decision and verified bounded recurrence. The finite-unmetered P0 pilot is implemented, but does not authorize recurring or scientific campaigns. Do not mistake the four-hour manual pilot snapshot tolerance for a viable daily operating model.
 - **Continuation after goal completes:** validate the supported scheduler's actual behavior, persistence and exclusive nonoverlap. Current cloud docs distinguish independent task workspaces and recovered saved state. Web scheduled tasks do not retain a worktree between runs; generic scheduling does not establish access to the existing Winona VM. No unattended cross-VM dispatch until the lease/persistence and state restoration gates pass. Do not launch a new scheduled agent on the assumption that it will magically share the old VM.
 
 ## Notify only for real reasons

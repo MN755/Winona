@@ -87,6 +87,72 @@ def timestamp(d, key):
         raise Rejected(f"Missing/invalid UTC timestamp: {key}") from None
 
 
+def accounting_mode(record):
+    mode = record.get("accounting_mode", "manual_snapshot")
+    require(mode in ("manual_snapshot", "finite_unmetered"), "Unknown accounting mode")
+    return mode
+
+
+def validate_accounting(record, policy, current, end, total_reservation, stage_rows):
+    """Validate a real snapshot OR separately owner-accepted, tightly scoped pilot fallback.
+    The fallback never asserts a current account balance or verifiable reserve.
+    Reservations are bookkeeping, not observed usage or a provider quota cap.
+    """
+    mode = accounting_mode(record)
+    pilot = number(record, "pilot_cap_pp", 0.000001, 100)
+    spent = number(record, "pilot_spent_upper_pp", 0, 100)
+    reserve = number(record, "global_reserve_pp", 0, 100)
+    require(spent + total_reservation <= pilot + 1e-9, "Pilot reservation cap exceeded")
+    reset = timestamp(record, "usage_reset_utc")
+    require(end < reset, "Would cross last known quota reset; stop")
+    for key in ("weekly_lab_cap_pp", "pilot_cap_pp"):
+        cap = policy["accounting"].get(key)
+        if cap is not None:
+            require(pilot <= cap, f"Grant exceeds policy {key}")
+    configured_reserve = policy["accounting"].get("global_reserve_pp")
+    if configured_reserve is not None:
+        require(reserve >= configured_reserve, "Grant reserve below policy preference")
+    if mode == "finite_unmetered":
+        rules = policy["accounting"].get("finite_unmetered", {})
+        require(rules.get("enabled") is True and rules.get("recurrence") is False,
+                "Unmetered fallback not enabled")
+        require(record.get("accept_unverified_global_reserve") is True,
+                "Explicit owner acceptance of unobservable account reserve required")
+        require(record.get("telemetry_status") == "UNAVAILABLE", "Unavailable telemetry evidence required")
+        text_field(record, "telemetry_evidence_ref")
+        require(record.get("global_remaining_pp") is None and record.get("usage_observed_utc") is None,
+                "Unmetered mode must not represent an old or fabricated reading as live")
+        issued, expiry = timestamp(record, "issued_utc"), timestamp(record, "expires_utc")
+        require((expiry-issued).total_seconds() <= min(rules["max_envelope_seconds"],10800),
+                "Unmetered deadline exceeds finite envelope")
+        require(pilot <= min(rules["max_cumulative_reservation_pp"],8)
+                and total_reservation <= min(rules["max_new_reservation_pp"],3),
+                "Unmetered reservation envelope exceeded")
+        fixed_limits = {"F5-local":1, "F2":2}
+        for sid, pp in stage_rows:
+            require(sid in fixed_limits and sid in rules["stage_reservation_limits_pp"]
+                    and pp <= min(fixed_limits[sid], rules["stage_reservation_limits_pp"][sid]),
+                    "Stage or reservation outside explicitly bounded unmetered pilot")
+        return mode
+    observed = timestamp(record, "usage_observed_utc")
+    age = (current-observed).total_seconds()
+    max_age = policy["accounting"].get("manual_snapshot_max_age_seconds", MAX_USAGE_AGE_SECONDS)
+    require(type(max_age) is int and MAX_USAGE_AGE_SECONDS <= max_age <= MANUAL_SNAPSHOT_MAX_AGE_SECONDS,
+            "Invalid manual snapshot policy")
+    require(0 <= age and (end-observed).total_seconds() <= max_age,
+            "Manual pilot snapshot expired or future-dated")
+    remaining = number(record, "global_remaining_pp", 0, 100)
+    if age > MAX_USAGE_AGE_SECONDS or len(stage_rows) > 1:
+        margin = policy["accounting"].get("manual_snapshot_headroom_pp", MANUAL_SNAPSHOT_HEADROOM_PP)
+        require(type(margin) in (int,float) and math.isfinite(margin)
+                and MANUAL_SNAPSHOT_HEADROOM_PP <= margin <= 100, "Manual uncertainty margin invalid")
+        require(remaining - spent - total_reservation - margin >= reserve - 1e-9,
+                "Reused snapshot lacks conservative reserve headroom")
+    else:
+        require(remaining - total_reservation >= reserve - 1e-9, "Global reserve would be breached")
+    return mode
+
+
 def validate(grant, policy, digest, current=None):
     t = current or now()
     require(isinstance(grant, dict), "Grant must be a JSON object")
@@ -116,7 +182,6 @@ def validate(grant, policy, digest, current=None):
     text_field(grant, "model")
     text_field(grant, "effort")
     issued, expiry = timestamp(grant, "issued_utc"), timestamp(grant, "expires_utc")
-    observed, reset = timestamp(grant, "usage_observed_utc"), timestamp(grant, "usage_reset_utc")
     wall = number(grant, "max_wall_seconds", 1, stage["wall_ceiling_seconds"], integer=True)
     numeric = number(grant, "max_numeric_seconds", 1, stage["numeric_seconds"], integer=True)
     require(numeric == stage["numeric_seconds"], "Grant must match fixed stage duration")
@@ -124,39 +189,15 @@ def validate(grant, policy, digest, current=None):
     require(wall >= numeric + grace, "Wall cap too small for execution and cleanup")
     require(issued <= t < expiry and t + dt.timedelta(seconds=wall) <= expiry,
             "Grant expired, future-dated or insufficient time remaining")
-    age = (t-observed).total_seconds()
-    max_age = policy["accounting"].get("manual_snapshot_max_age_seconds", MAX_USAGE_AGE_SECONDS)
-    require(type(max_age) is int and MAX_USAGE_AGE_SECONDS <= max_age <= MANUAL_SNAPSHOT_MAX_AGE_SECONDS,
-            "Invalid manual snapshot policy")
-    require(0 <= age and age + wall <= max_age,
-            "Manual pilot snapshot expired or future-dated")
-    # A reused first-party snapshot is an estimate, not live account telemetry.
-    # Its allowance is conservatively reduced by all prior pilot use and a fixed
-    # uncertainty margin. Never change the original observation timestamp.
-    reused = age > MAX_USAGE_AGE_SECONDS
-    require(t + dt.timedelta(seconds=wall) < reset, "Stage crosses quota reset; reconcile first")
-    pilot = number(grant, "pilot_cap_pp", 0.000001, 100)
     allowance = number(grant, "max_stage_quota_pp", 0.000001, 100)
-    spent = number(grant, "pilot_spent_upper_pp", 0, 100)
-    remaining = number(grant, "global_remaining_pp", 0, 100)
-    reserve = number(grant, "global_reserve_pp", 0, 100)
-    require(spent + allowance <= pilot + 1e-9, "Pilot cap exceeded")
-    if reused:
-        headroom = policy["accounting"].get("manual_snapshot_headroom_pp", MANUAL_SNAPSHOT_HEADROOM_PP)
-        require(type(headroom) in (int, float) and math.isfinite(headroom)
-                and MANUAL_SNAPSHOT_HEADROOM_PP <= headroom <= 100,
-                "Manual uncertainty margin missing/invalid")
-        require(remaining - spent - allowance - headroom >= reserve - 1e-9,
-                "Reused snapshot lacks conservative reserve headroom")
-    else:
-        require(remaining - allowance >= reserve - 1e-9, "Global reserve would be breached")
-    for key in ("weekly_lab_cap_pp", "pilot_cap_pp"):
-        cap = policy["accounting"].get(key)
-        if cap is not None:
-            require(pilot <= cap, f"Grant exceeds policy {key}")
-    configured_reserve = policy["accounting"].get("global_reserve_pp")
-    if configured_reserve is not None:
-        require(reserve >= configured_reserve, "Grant reserve below policy")
+    mode = validate_accounting(grant, policy, t, t + dt.timedelta(seconds=wall), allowance,
+                              [(stage_id,allowance)])
+    if mode == "finite_unmetered":
+        cid = text_field(grant, "campaign_id")
+        require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}",cid) is not None,
+                "Invalid unmetered campaign ID")
+        require(re.fullmatch(r"[a-f0-9]{64}",text_field(grant,"campaign_envelope_sha256")) is not None,
+                "Unmetered stage must belong to its approved campaign")
     require(isinstance(grant.get("prior_receipt_reviews"), dict), "Prior receipt reviews must be an object")
     evidence = grant.get("prerequisite_evidence")
     require(isinstance(evidence, dict), "Prerequisite evidence must be an object")
@@ -268,6 +309,22 @@ def execute(grant_path):
                 raise Rejected("Another local pilot owns the lock") from None
             grant, policy, digest, stage = validated(grant_path)
             gid = grant["grant_id"]
+            mode = accounting_mode(grant)
+            if mode == "finite_unmetered":
+                journal_path = PRIVATE / "campaign-journals" / (grant["campaign_id"]+".json")
+                journal = read_json(journal_path)
+                idx = len(journal["stage_receipts"])
+                require(journal.get("state") == "running"
+                        and journal.get("envelope_sha256") == grant["campaign_envelope_sha256"]
+                        and journal.get("accounting_mode") == mode
+                        and journal.get("reserve_verification") == "NOT_VERIFIABLE"
+                        and gid == f'{grant["campaign_id"]}-{idx+1:02}'
+                        and idx < len(journal["planned_stages"])
+                        and journal["planned_stages"][idx]["stage"] == grant["stage"]
+                        and journal["planned_stages"][idx]["quota_reservation_pp"] == grant["max_stage_quota_pp"]
+                        and journal["planned_stages"][idx]["max_wall_seconds"] == grant["max_wall_seconds"]
+                        and journal.get("expires_utc") == grant["expires_utc"],
+                        "Unmetered launch not authorized by the active campaign journal")
             receipts = PRIVATE / "receipts"
             runs = PRIVATE / "runs"
             for p in (receipts, runs):
@@ -281,8 +338,11 @@ def execute(grant_path):
             base = {"schema_version": 1, "grant_id": gid, "stage": grant["stage"],
                     "policy_sha256": digest, "started_utc": stamp(), "state": "consumed",
                     "reservation_upper_pp": grant["max_stage_quota_pp"],
-                    "usage_snapshot_age_seconds": round((now()-timestamp(grant, "usage_observed_utc")).total_seconds(), 3),
-                    "usage_snapshot_mode": "manual_estimate_not_live_telemetry"}
+                    "accounting_mode":mode,
+                    "usage_snapshot_age_seconds": (round((now()-timestamp(grant, "usage_observed_utc")).total_seconds(),3)
+                                                   if mode == "manual_snapshot" else None),
+                    "usage_snapshot_mode": ("manual_estimate_not_live_telemetry" if mode == "manual_snapshot" else "UNAVAILABLE"),
+                    "reserve_verification": ("ESTIMATED_FROM_SNAPSHOT" if mode == "manual_snapshot" else "NOT_VERIFIABLE")}
             # Consume before launch; never auto-release an ambiguous reservation.
             with receipt.open("x", encoding="utf-8") as f:
                 json.dump(base, f, indent=2)
@@ -353,6 +413,7 @@ def main():
                               "recurrence": False, "grant_required": True, "quota_api": False,
                               "manual_snapshot_max_age_seconds": policy["accounting"].get("manual_snapshot_max_age_seconds"),
                               "manual_snapshot_headroom_pp": policy["accounting"].get("manual_snapshot_headroom_pp"),
+                              "finite_unmetered":policy["accounting"].get("finite_unmetered",{}),
                               "ownership": "local_only_owner_nonoverlap_required"}, indent=2))
             return 0
         if a.action == "validate":

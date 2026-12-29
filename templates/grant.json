@@ -24,5 +24,9 @@
   "nonoverlap_verified": false,
   "prerequisite_evidence": {},
   "paid_spend_allowed_usd": 0,
-  "prior_receipt_reviews": {}
+  "prior_receipt_reviews": {},
+  "accounting_mode": "manual_snapshot",
+  "accept_unverified_global_reserve": false,
+  "telemetry_status": null,
+  "telemetry_evidence_ref": null
 }

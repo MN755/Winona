@@ -33,12 +33,7 @@ def check_envelope(env, policy, digest, current=None):
     ctl.text_field(env, "model")
     ctl.text_field(env, "effort")
     issued, expires = ctl.timestamp(env, "issued_utc"), ctl.timestamp(env, "expires_utc")
-    observed, reset = ctl.timestamp(env, "usage_observed_utc"), ctl.timestamp(env, "usage_reset_utc")
-    ctl.require(issued <= t < expires and 0 <= (t-observed).total_seconds(), "Invalid issuance or snapshot")
-    cap = ctl.number(env, "pilot_cap_pp", 0.000001, 100)
-    spent = ctl.number(env, "pilot_spent_upper_pp", 0, 100)
-    reserve = ctl.number(env, "global_reserve_pp", 0, 100)
-    remaining = ctl.number(env, "global_remaining_pp", 0, 100)
+    ctl.require(issued <= t < expires, "Invalid issuance or expiry")
     stages = env.get("stages")
     ctl.require(isinstance(stages, list) and 1 <= len(stages) <= len(policy["stages"]), "Finite stages required")
     seen, total_wall, total_pp = set(), 0, 0.0
@@ -54,12 +49,9 @@ def check_envelope(env, policy, digest, current=None):
         seen.add(sid)
     # Require the entire worst-case numerical sequence to fit before admission.
     end = t + dt.timedelta(seconds=total_wall)
-    ctl.require(end <= expires and end < reset, "Full campaign would exceed expiry or quota reset")
-    max_age = policy["accounting"].get("manual_snapshot_max_age_seconds", ctl.MAX_USAGE_AGE_SECONDS)
-    ctl.require((end-observed).total_seconds() <= max_age, "Snapshot too old for full campaign deadline")
-    margin = policy["accounting"].get("manual_snapshot_headroom_pp", ctl.MANUAL_SNAPSHOT_HEADROOM_PP)
-    ctl.require(spent + total_pp <= cap + 1e-9, "Campaign would exceed cumulative pilot cap")
-    ctl.require(remaining - spent - total_pp - margin >= reserve - 1e-9, "Insufficient conservative reserve")
+    ctl.require(end <= expires, "Full campaign would exceed expiry")
+    ctl.validate_accounting(env, policy, t, end, total_pp,
+                            [(r["stage"],r["quota_reservation_pp"]) for r in stages])
     return total_pp, total_wall
 
 
@@ -110,6 +102,12 @@ def derive(env, row, index, policy, digest, reviews, evidence, spent, current=No
              "model", "effort", "speed", "nonoverlap_verified", "paid_spend_allowed_usd",
              "max_agent_sessions", "pilot_cap_pp", "global_reserve_pp", "global_remaining_pp",
              "usage_observed_utc", "usage_reset_utc")}
+    mode=ctl.accounting_mode(env)
+    grant["accounting_mode"]=mode
+    if mode == "finite_unmetered":
+        grant.update({k:env[k] for k in ("accept_unverified_global_reserve","telemetry_status","telemetry_evidence_ref")})
+        grant.update({"campaign_id":env["campaign_id"],
+                      "campaign_envelope_sha256":hashlib.sha256(json.dumps(env,sort_keys=True).encode()).hexdigest()})
     grant.update({"grant_id": f'{env["campaign_id"]}-{index:02}', "stage": row["stage"],
                   "policy_sha256": digest, "issued_utc": t.isoformat(), "expires_utc": env["expires_utc"],
                   "max_wall_seconds":row["max_wall_seconds"], "max_numeric_seconds":stage["numeric_seconds"],
@@ -161,7 +159,10 @@ def _run(path):
             ctl.require(row["stage"] not in available, "Stage already completed; no automatic duplicate")
             ctl.require(set(policy["stages"][row["stage"]]["requires"]) <= available, "Prerequisite missing")
             available.add(row["stage"])
+        mode=ctl.accounting_mode(env)
         state = {"campaign_id":env["campaign_id"],"state":"running","started_utc":ctl.stamp(),
+                 "accounting_mode":mode,"reserve_verification":"NOT_VERIFIABLE" if mode=="finite_unmetered" else "ESTIMATED_FROM_SNAPSHOT",
+                 "planned_stages":env["stages"],"expires_utc":env["expires_utc"],
                  "envelope_sha256": hashlib.sha256(json.dumps(env,sort_keys=True).encode()).hexdigest(),
                  "planned_reservation_pp":bounds[0],"stage_receipts":[],"quota_measured":False}
         ctl.atomic_json(journal, state)
@@ -192,7 +193,7 @@ def _run(path):
                       "actual_quota":"UNMEASURED","cumulative_reserved_pp":spent})
         ctl.atomic_json(journal,state)
         print(json.dumps({"campaign":env["campaign_id"],"outcome":outcome,"stages_completed":sum(r["exit"] == 0 for r in state["stage_receipts"]),
-                          "quota":"UNMEASURED","next":"boundary reached; no automatic recurrence"}))
+                          "quota":"UNMEASURED","reserve_verification":state["reserve_verification"],"next":"boundary reached; no automatic recurrence"}))
         return 0 if outcome == "PASS" else 2
 
 

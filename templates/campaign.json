@@ -20,7 +20,19 @@
   "usage_observed_utc": null,
   "usage_reset_utc": null,
   "stages": [
-    {"stage": "F5-local", "quota_reservation_pp": null, "max_wall_seconds": 240},
-    {"stage": "F2", "quota_reservation_pp": null, "max_wall_seconds": 7500}
-  ]
+    {
+      "stage": "F5-local",
+      "quota_reservation_pp": null,
+      "max_wall_seconds": 240
+    },
+    {
+      "stage": "F2",
+      "quota_reservation_pp": null,
+      "max_wall_seconds": 7500
+    }
+  ],
+  "accounting_mode": "manual_snapshot",
+  "accept_unverified_global_reserve": false,
+  "telemetry_status": null,
+  "telemetry_evidence_ref": null
 }

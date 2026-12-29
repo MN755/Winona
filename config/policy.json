@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "policy_id": "winona-p0-r3",
+  "policy_id": "winona-p0-r4",
   "phase": "feasibility_only",
   "max_active_researchers": 1,
   "max_active_numeric_jobs": 1,
@@ -19,7 +19,20 @@
     "manual_snapshot_max_age_seconds": 14400,
     "manual_snapshot_headroom_pp": 10,
     "fresh_snapshot_seconds": 900,
-    "manual_snapshot_scope": "finite_authorized_feasibility_only"
+    "manual_snapshot_scope": "finite_authorized_feasibility_only",
+    "finite_unmetered": {
+      "enabled": true,
+      "requires_explicit_owner_risk_acceptance": true,
+      "max_envelope_seconds": 10800,
+      "max_new_reservation_pp": 3,
+      "max_cumulative_reservation_pp": 8,
+      "stage_reservation_limits_pp": {
+        "F5-local": 1,
+        "F2": 2
+      },
+      "reserve_status": "NOT_VERIFIABLE_WITHOUT_TELEMETRY",
+      "recurrence": false
+    }
   },
   "execution": {
     "max_threads": 3,
