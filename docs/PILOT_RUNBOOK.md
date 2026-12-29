@@ -45,8 +45,10 @@ For an already-approved unchanged stage, do not ask the owner to repeat their mo
 | F0-smoke | 10 sec stdlib SGD; runner, artifacts, termination | Yes |
 | F0-control | 60 sec CPU Torch, fixed synthetic LM | Yes, after F0-smoke reviewed |
 | F1 | 30 min same Torch workload, unchanged build/model/effort | Yes, after F0-control reviewed |
-| F5 | Controlled interruption, same-config resume, fresh-task restore | Manual protocol to implement after review; not automatic |
-| F2/F3/F4 | 2h/4h/optional 12h authorized bounded run/batch | Disabled until prior gates and supervisor review |
+| F5-local | Controlled interruption, same-config same-VM process resume | Implemented; owner-authorized finite campaign |
+| F5-fresh-task | New cloud task restores prior durable state | NOT IMPLEMENTED |
+| F2 | 2h fixed numerical run | Implemented after verified F5-local; supported host and finite grant required |
+| F3/F4 | 4h/optional 12h bounded run/batch | Disabled until prior gates and supervisor review |
 | F6 | 2–3 supported hosted continuation/scheduled batches, no overlaps | Disabled until ownership, quota and persistence verified |
 
 Never equate the synthetic LM with a trained useful architecture. The workload is only a compute and reliability calibration. If a configured stage exceeds platform supported runtime, do not launch; approve revised bounded design. After each stage return a concise summary, verify terminated task/numeric process and review receipts before further grant. An interrupted, failed, or ambiguous stage is not a prerequisite pass. To stop safely within the supported environment, use task cancellation or the runner's STOP marker at the run directory; supervisor on SIGINT/SIGTERM attempts to terminate process group. Do not remove a stop marker or consume another grant unless explicitly approved.
@@ -69,3 +71,5 @@ Rounded zero is not free. Account-level delta includes shared usage; ambiguous m
 Review all artifacts: config, progress, checkpoint hash (own trusted file only), event log, summary, supervisor receipt; review provider lifecycle and quota evidence. Preserve a private decision using templates/pilot_decision.md. Use owner-approved private persistence if cloud checkout does not persist; no git push of filled grants, checkpoints, logs, quota or host metadata. A fresh VM is not a continuation unless restoration and previous-job termination are evidenced.
 
 Go/no-go to full build: F0 Torch and first duration trial stable, acceptable quota projection/reserve, basic tested recovery, no overlapping or unexpected charges. Extended or recurrent operation requires separate longer-duration and scheduling/nonoverlap tests. If failed, shorter batches or alternative approved compute, not workaround. The target design and broader experiment matrix are in RESEARCH_OUTLINE.md §4.6 and CONTROL_PLANE.md. Ask owner for next phase grant after evidence; do not implement the full pipeline prematurely.
+
+For one-time authorized sequences and automatic prerequisite verification, see [AUTONOMOUS_OPERATION.md](AUTONOMOUS_OPERATION.md).

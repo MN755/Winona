@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "campaign_id": null,
+  "approved_by_owner": false,
+  "approval_ref": null,
+  "delegate_local_pass_verification": false,
+  "policy_sha256": null,
+  "issued_utc": null,
+  "expires_utc": null,
+  "model": null,
+  "effort": null,
+  "speed": "standard",
+  "nonoverlap_verified": false,
+  "paid_spend_allowed_usd": 0,
+  "max_agent_sessions": 1,
+  "pilot_cap_pp": null,
+  "pilot_spent_upper_pp": null,
+  "global_reserve_pp": null,
+  "global_remaining_pp": null,
+  "usage_observed_utc": null,
+  "usage_reset_utc": null,
+  "stages": [
+    {"stage": "F5-local", "quota_reservation_pp": null, "max_wall_seconds": 240},
+    {"stage": "F2", "quota_reservation_pp": null, "max_wall_seconds": 7500}
+  ]
+}

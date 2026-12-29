@@ -22,3 +22,7 @@ Once owner grants F0-smoke, use the runbook to create a private one-use grant an
 4. Draft implementation plan from these specifications; present evidence, not a claim that the control plane already exists.
 
 Large documents need not be injected into every reasoning turn. Use the focused agent instructions and relevant sections; update a compact private handoff after each run. Do not restart tasks simply to reset context or limits.
+
+## Continuing an existing task
+
+For subsequent finite sequences, read docs/AUTONOMOUS_OPERATION.md and use pilot/campaignctl.py. Prefer an available same-task /goal, not repeated prompts, with explicit limits and one campaign-boundary report. Do not assume a goal can be restarted automatically after termination.

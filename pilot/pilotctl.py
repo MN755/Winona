@@ -298,6 +298,13 @@ def execute(grant_path):
                 "--heartbeat-every", "5" if stage["backend"] == "stdlib" else "30",
                 "--checkpoint-every", "5" if stage["backend"] == "stdlib" else "60",
             ]
+            if stage.get("kind") == "recovery":
+                command = [sys.executable, str(ROOT / "pilot/recovery_trial.py"),
+                           "--backend", stage["backend"], "--run-dir", str(run_dir),
+                           "--duration-seconds", str(stage["numeric_seconds"]),
+                           "--threads", str(stage["threads"]), "--rss-limit-mib",
+                           str(policy["execution"]["max_rss_mib"]), "--min-free-mib",
+                           str(policy["execution"]["min_free_mib"])]
             # Never infer completion from a process that has no valid final summary.
             result = supervise(command, run_dir / "supervisor.log",
                                grant["max_wall_seconds"], policy["execution"]["termination_grace_seconds"])
@@ -311,6 +318,12 @@ def execute(grant_path):
                     and isinstance(summary, dict) and summary.get("status") == "completed"
                     and summary.get("step", 0) > 0 and summary.get("units", 0) > 0
                     and summary.get("elapsed_seconds", 0) >= stage["numeric_seconds"])
+            if stage.get("kind") == "recovery" and done:
+                try:
+                    evidence = read_json(run_dir / "recovery_evidence.json")
+                    done = evidence.get("status") == "PASS" and evidence.get("scope") == "same_vm_process_restart"
+                except (ValueError, OSError):
+                    done = False
             atomic_json(receipt, {**base, **result, "state": "finished", "finished_utc": stamp(),
                                   "numeric_status": summary.get("status") if isinstance(summary, dict) else None,
                                   "stage_workload_completed": done, "quota_reconciled": False})

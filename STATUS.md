@@ -1,20 +1,18 @@
-# Winona status — initialization
+# Winona status — feasibility bootstrap
 
-**Current stage: P0 / initial feasibility.** No hosted workload or recurrence verified. Manual finite pilot snapshot tolerance revised; no automatic recurrence enabled.
+**Scope:** P0 feasibility only. Public status describes implementation, not private task evidence. Actual gate outcomes, quota readings, logs and checkpoints stay in .winona-private.
 
-| Gate | State |
+| Component | Implementation |
 |---|---|
-| Public bootstrap and design | Prepared |
-| Stdlib local tests | PASS in setup workspace; 31 synthetic tests; repeat in target host |
-| F0 host probe + smoke | NOT TESTED in target Codex Cloud |
-| F0 Torch control | NOT TESTED |
-| F1 30-minute Torch comparison | NOT TESTED |
-| F5 interruption and fresh-task recovery | NOT TESTED |
-| F2/F3/F4 extended durations | NOT TESTED; optional and gated |
-| F6 consecutive scheduled/continued batches | NOT TESTED; disabled |
-| Full control plane | DESIGN ONLY |
-| Scientific baseline/candidates | NOT STARTED |
-| Weekly quota cap and pilot allowance | NOT GRANTED |
-| Durable private checkpoint storage | NOT CONFIGURED |
+| Agent instructions and research/control design | Ready |
+| F0 host probe/smoke, Torch control, F1 | Implemented |
+| F5-local controlled interrupted resume | Implemented; stdlib integration test local |
+| F2 two-hour bounded run | Implemented; actual hosted runtime unverified by this setup |
+| Finite autonomous campaign controller | Implemented; one private owner-approved envelope, delegated local receipt checks |
+| Quota response normalizer | Implemented; no live authorized cloud connection verified |
+| Fresh-task recovery, F3/F4/F6 recurrence | Not implemented |
+| Full scientific control plane | Design only |
+| Durable private checkpoint storage | Not configured |
+| Local QA | 47 tests pass including a real stdlib interruption/resume fixture |
 
-Actual task IDs, usage, grants, runs, metrics and environment details are private. Track them in ignored local state and a separately authorized persistent store when available. No permanent hosted state is assumed. Scope changes, verified gate decisions and sanitized public milestones may be published only with owner authorization.
+No recurring task, increased budget or paid service has been activated by repository maintenance. Consult private evidence for the current task's actual stage status. A locally passed test is not proof of hosted operation.
